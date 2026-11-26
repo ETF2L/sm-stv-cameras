@@ -1,0 +1,205 @@
+// Copyright 2026 ETF2L Contributors, Dave
+//
+// Gamedata of the stvcameras extension, Linux 32-bit and 64-bit. The
+// functions and the two globals are local symbols of engine_srv.so, which
+// SourceMod finds through the symbol table (PackedEntityHandle_t is an int on
+// 32-bit and a long on 64-bit, so two names differ):
+//   CHLTVServer *hltv
+//   CFrameSnapshotManager *framesnapshotmanager
+//   bool SendTable_Encode(const SendTable *, const void *pStruct, bf_write *, int objectID,
+//                         CUtlMemory<CSendProxyRecipients> *, bool bNonZeroOnly)
+//   int SendTable_CalcDelta(const SendTable *, const void *pFromState, int nFromBits, const void *pToState,
+//                           int nToBits, int *pDeltaProps, int nMaxDeltaProps, int objectID)
+//   PackedEntity *CFrameSnapshotManager::CreatePackedEntity(CFrameSnapshot *, int entity)
+//   void CFrameSnapshotManager::AddEntityReference(PackedEntityHandle_t)
+//   void CFrameSnapshotManager::RemoveEntityReference(PackedEntityHandle_t)
+//   void PackedEntity::SetServerAndClientClass(ServerClass *, ClientClass *)
+//   bool PackedEntity::AllocAndCopyPadded(const void *, unsigned long)
+//   void PackedEntity::SetRecipients(const CUtlMemory<CSendProxyRecipients> &)
+//   CHLTVEntityData *FindHLTVDataInSnapshot(CFrameSnapshot *, int entity)
+//
+// The offsets are byte offsets of members, read from the disassembly of the
+// functions named next to them.
+"Games"
+{
+	"tf"
+	{
+		"Signatures"
+		{
+			"hltv"
+			{
+				"library"	"engine"
+				"linux"		"@hltv"
+				"linux64"	"@hltv"
+			}
+			"framesnapshotmanager"
+			{
+				"library"	"engine"
+				"linux"		"@framesnapshotmanager"
+				"linux64"	"@framesnapshotmanager"
+			}
+			"SendTable_Encode"
+			{
+				"library"	"engine"
+				"linux"		"@_Z16SendTable_EncodePK9SendTablePKvP8bf_writeiP10CUtlMemoryI20CSendProxyRecipientsiEb"
+				"linux64"	"@_Z16SendTable_EncodePK9SendTablePKvP8bf_writeiP10CUtlMemoryI20CSendProxyRecipientsiEb"
+			}
+			"SendTable_CalcDelta"
+			{
+				"library"	"engine"
+				"linux"		"@_Z19SendTable_CalcDeltaPK9SendTablePKviS3_iPiii"
+				"linux64"	"@_Z19SendTable_CalcDeltaPK9SendTablePKviS3_iPiii"
+			}
+			"CFrameSnapshotManager::CreatePackedEntity"
+			{
+				"library"	"engine"
+				"linux"		"@_ZN21CFrameSnapshotManager18CreatePackedEntityEP14CFrameSnapshoti"
+				"linux64"	"@_ZN21CFrameSnapshotManager18CreatePackedEntityEP14CFrameSnapshoti"
+			}
+			"CFrameSnapshotManager::AddEntityReference"
+			{
+				"library"	"engine"
+				"linux"		"@_ZN21CFrameSnapshotManager18AddEntityReferenceEi"
+				"linux64"	"@_ZN21CFrameSnapshotManager18AddEntityReferenceEl"
+			}
+			"CFrameSnapshotManager::RemoveEntityReference"
+			{
+				"library"	"engine"
+				"linux"		"@_ZN21CFrameSnapshotManager21RemoveEntityReferenceEi"
+				"linux64"	"@_ZN21CFrameSnapshotManager21RemoveEntityReferenceEl"
+			}
+			"PackedEntity::SetServerAndClientClass"
+			{
+				"library"	"engine"
+				"linux"		"@_ZN12PackedEntity23SetServerAndClientClassEP11ServerClassP11ClientClass"
+				"linux64"	"@_ZN12PackedEntity23SetServerAndClientClassEP11ServerClassP11ClientClass"
+			}
+			"PackedEntity::AllocAndCopyPadded"
+			{
+				"library"	"engine"
+				"linux"		"@_ZN12PackedEntity18AllocAndCopyPaddedEPKvm"
+				"linux64"	"@_ZN12PackedEntity18AllocAndCopyPaddedEPKvm"
+			}
+			"FindHLTVDataInSnapshot"
+			{
+				"library"	"engine"
+				"linux"		"@_Z22FindHLTVDataInSnapshotP14CFrameSnapshoti"
+				"linux64"	"@_Z22FindHLTVDataInSnapshotP14CFrameSnapshoti"
+			}
+			"PackedEntity::SetRecipients"
+			{
+				"library"	"engine"
+				"linux"		"@_ZN12PackedEntity13SetRecipientsERK10CUtlMemoryI20CSendProxyRecipientsiE"
+				"linux64"	"@_ZN12PackedEntity13SetRecipientsERK10CUtlMemoryI20CSendProxyRecipientsiE"
+			}
+		}
+		"Offsets"
+		{
+			// CHLTVServer::AddNewFrame: AddClientFrame on this + 0x1a4.
+			"CHLTVServer::ClientFrameManager"
+			{
+				"linux"		"420"
+				"linux64"	"480"
+			}
+			// CHLTVServer::UpdateTick: m_CurrentFrame at this + 0x5354.
+			"CHLTVServer::m_CurrentFrame"
+			{
+				"linux"		"21332"
+				"linux64"	"37912"
+			}
+			// CClientFrameManager::GetClientFrame: the list head.
+			"CClientFrameManager::m_Frames"
+			{
+				"linux"		"4"
+				"linux64"	"8"
+			}
+			// CClientFrameManager::GetClientFrame.
+			"CClientFrame::tick_count"
+			{
+				"linux"		"8"
+				"linux64"	"12"
+			}
+			"CClientFrame::m_pNext"
+			{
+				"linux"		"276"
+				"linux64"	"288"
+			}
+			// CClientFrame::SetSnapshot.
+			"CClientFrame::m_pSnapshot"
+			{
+				"linux"		"280"
+				"linux64"	"296"
+			}
+			// CFrameSnapshotManager::CreatePackedEntity: entries of 12 bytes.
+			"CFrameSnapshot::m_pEntities"
+			{
+				"linux"		"4"
+				"linux64"	"8"
+			}
+			"CFrameSnapshotEntry::size"
+			{
+				"linux"		"12"
+				"linux64"	"24"
+			}
+			"CFrameSnapshotEntry::m_nSerialNumber"
+			{
+				"linux"		"4"
+				"linux64"	"8"
+			}
+			"CFrameSnapshotEntry::m_pPackedData"
+			{
+				"linux"		"8"
+				"linux64"	"16"
+			}
+			// CFrameSnapshotManager::CreatePackedEntity.
+			"CFrameSnapshotManager::m_pPackedData"
+			{
+				"linux"		"112"
+				"linux64"	"168"
+			}
+			"CFrameSnapshotManager::m_pSerialNumber"
+			{
+				"linux"		"8304"
+				"linux64"	"16552"
+			}
+			// PackedEntity::SetServerAndClientClass, CreatePackedEntity,
+			// SetRecipients (the count of the CUtlVector), AllocAndCopyPadded,
+			// GetPropsChangedAfterTick.
+			"PackedEntity::m_pServerClass"
+			{
+				"linux"		"0"
+				"linux64"	"0"
+			}
+			"PackedEntity::m_ReferenceCount"
+			{
+				"linux"		"12"
+				"linux64"	"20"
+			}
+			"PackedEntity::m_nEntityIndex"
+			{
+				"linux"		"8"
+				"linux64"	"16"
+			}
+			"PackedEntity::m_Recipients.Count"
+			{
+				"linux"		"28"
+				"linux64"	"40"
+			}
+			"PackedEntity::m_pData"
+			{
+				"linux"		"36"
+				"linux64"	"56"
+			}
+			"PackedEntity::m_nBits"
+			{
+				"linux"		"40"
+				"linux64"	"64"
+			}
+			"PackedEntity::m_pChangeFrameList"
+			{
+				"linux"		"44"
+				"linux64"	"72"
+			}
+		}
+	}
+}

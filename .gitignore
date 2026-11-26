@@ -1,0 +1,8 @@
+.claude/
+/server/
+/dist/
+/build/
+depl.sh
+.spcomp-lsp.json
+/CLAUDE.md
+build.sh

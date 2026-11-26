@@ -1,0 +1,15 @@
+# vim: set sts=2 ts=8 sw=2 tw=99 et ft=python:
+# Copyright 2026 ETF2L Contributors, Dave
+#
+# The extension: the held frame rewrite plus the SourceMod layer.
+import os
+
+project = builder.LibraryProject('stvcameras.ext.' + Extension.sdk['extension'])
+project.sources += [os.path.join(builder.sourcePath, 'src', name)
+                    for name in ['extension.cpp', 'held_frames.cpp']]
+
+for cxx in builder.targets:
+  binary = project.Configure(cxx, project.name, 'Release - {}'.format(cxx.target.arch))
+  Extension.configure_extension(binary)
+
+builder.Add(project)

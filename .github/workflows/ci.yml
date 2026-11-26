@@ -1,0 +1,269 @@
+# Copyright 2026 ETF2L Contributors, Dave
+#
+# Builds the stvcameras extension for Linux (x86 and x86_64) on every push,
+# pull request and manual run: against the SourceMod, Metamod:Source and
+# hl2sdk-tf2 commits pinned below, with clang, the steps of
+# server/Dockerfile's extension stage, followed by the check of the
+# binaries' exports and glibc version. It packs an archive laid out like a
+# game folder. For a pushed v* tag it also publishes the archive as a GitHub
+# release, after checking that the tag matches SMEXT_CONF_VERSION in
+# extension/src/smsdk_config.h. A separate job checks the SourcePawn files in
+# scripting/ and tests/ with pawncritic and pawntidy --check (sourcepawn-tools'
+# SourcePawn Lint action). The e2e job runs the end-to-end test (t/e2e.t)
+# against the packed extension on a tf2-mini-server (32-bit, without
+# SourceTV Manager, so its culling check is skipped), with the test plugin
+# compiled by the spcomp of a pinned SourceMod build; a release needs it.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  # The commits the extension builds against, pinned so that a release is
+  # reproducible from its tag: SourceMod and Metamod:Source on 1.12-dev,
+  # hl2sdk on tf2.
+  SOURCEMOD_COMMIT: f1a653c8551bf9d25c604024959cae2bcc05658a
+  METAMOD_COMMIT: a78d0292e9682f2821ae6fea95760f83260f0e9b
+  HL2SDK_COMMIT: 53ea9e2aeee29c63b552adbabeaac15be2c1251a
+  # The extension's binaries may require at most this glibc version.
+  MAX_GLIBC: '2.35'
+  # The SourceMod build whose spcomp compiles the test plugin, and the
+  # SourceTV Manager commit whose include it needs.
+  SOURCEMOD_DROP: https://sm.alliedmods.net/smdrop/1.12/sourcemod-1.12.0-git7264-linux.tar.gz
+  SOURCETVMANAGER_COMMIT: d085a719740de432eea8058484192aa57839c76e
+
+jobs:
+  lint:
+    name: Lint (SourcePawn)
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run pawncritic and pawntidy
+        uses: davenonymous/sourcepawn-tools@v0
+        with:
+          paths: |
+            scripting
+            tests
+          tidy: true
+
+  build:
+    name: Build (linux)
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -yq --no-install-recommends clang gcc-multilib g++-multilib
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          path: stvcameras
+
+      - name: Checkout SourceMod
+        uses: actions/checkout@v4
+        with:
+          repository: alliedmodders/sourcemod
+          ref: ${{ env.SOURCEMOD_COMMIT }}
+          path: sourcemod
+          submodules: recursive
+
+      - name: Checkout Metamod:Source
+        uses: actions/checkout@v4
+        with:
+          repository: alliedmodders/metamod-source
+          ref: ${{ env.METAMOD_COMMIT }}
+          path: metamod
+
+      # configure.py's --hl2sdk-root names the folder holding hl2sdk-tf2.
+      - name: Checkout hl2sdk-tf2
+        uses: actions/checkout@v4
+        with:
+          repository: alliedmodders/hl2sdk
+          ref: ${{ env.HL2SDK_COMMIT }}
+          path: hl2sdk-tf2
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install AMBuild
+        run: pip install git+https://github.com/alliedmodders/ambuild
+
+      - name: Build
+        run: |
+          export CC=clang CXX=clang++
+          mkdir -p build
+          cd build
+          python ../stvcameras/extension/configure.py --enable-optimize --targets=x86,x86_64 \
+            --hl2sdk-root=.. --sm-path=../sourcemod --mms-path=../metamod
+          ambuild
+
+      - name: Check the binaries' exports and glibc version
+        run: |
+          for binary in build/stvcameras.ext.2.tf2/linux-*/stvcameras.ext.2.tf2.so; do
+            exported=$(nm -D --defined-only "$binary" | awk '{print $3}' | grep -v '^$' | sort | tr '\n' ' ')
+            if [ "$exported" != "CreateInterface_MMS GetSMExtAPI " ]; then
+              echo "::error::$binary exports $exported"
+              exit 1
+            fi
+            needed=$(objdump -T "$binary" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -1)
+            echo "$binary needs glibc $needed"
+            if [ "$(printf '%s\n%s\n' "$needed" "$MAX_GLIBC" | sort -V | tail -1)" != "$MAX_GLIBC" ]; then
+              echo "::error::$binary needs glibc $needed, more than $MAX_GLIBC"
+              exit 1
+            fi
+          done
+
+      - name: Pack
+        run: |
+          label="${GITHUB_REF_NAME}"
+          [[ "$GITHUB_REF" == refs/tags/* ]] || label="${GITHUB_SHA::7}"
+          sm=stage/addons/sourcemod
+          file=stvcameras.ext.2.tf2.so
+          mkdir -p "$sm/extensions/x64" "$sm/gamedata" "$sm/scripting/include" "$sm/licenses/stvcameras"
+          strip --strip-debug -o "$sm/extensions/$file" "build/stvcameras.ext.2.tf2/linux-x86/$file"
+          strip --strip-debug -o "$sm/extensions/x64/$file" "build/stvcameras.ext.2.tf2/linux-x86_64/$file"
+          cp stvcameras/gamedata/stvcameras.games.txt "$sm/gamedata/"
+          cp stvcameras/scripting/include/stvcameras.inc "$sm/scripting/include/"
+          cp stvcameras/LICENSE.txt stvcameras/licenses/GPLv2.txt stvcameras/licenses/GPLv3.txt \
+            "$sm/licenses/stvcameras/"
+          tar -czf "sm-stv-cameras-$label-linux.tar.gz" -C stage addons
+          echo "Contents:"
+          find stage -type f | sort
+
+      - name: Upload the archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: sm-stv-cameras-linux
+          path: sm-stv-cameras-*-linux.tar.gz
+          if-no-files-found: error
+
+  e2e:
+    name: End-to-end test
+    needs: build
+    # The demo tools of tf2-mini-server's action need glibc 2.38.
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -yq --no-install-recommends cpanminus
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download the archive
+        uses: actions/download-artifact@v4
+        with:
+          name: sm-stv-cameras-linux
+
+      - name: Unpack the archive
+        run: |
+          mkdir stage
+          tar -xzf sm-stv-cameras-*-linux.tar.gz -C stage
+
+      - name: Compile the test plugin
+        run: |
+          curl -fsSL -o sourcemod.tar.gz "$SOURCEMOD_DROP"
+          mkdir sm && tar -xzf sourcemod.tar.gz -C sm
+          mkdir -p include build
+          curl -fsSL -o include/sourcetvmanager.inc \
+            "https://raw.githubusercontent.com/peace-maker/sourcetvmanager/$SOURCETVMANAGER_COMMIT/sourcetvmanager.inc"
+          scripting=sm/addons/sourcemod/scripting
+          "$scripting/spcomp" -i "$scripting/include" -i include -i scripting/include -E \
+            tests/stvcameras-test/stvcameras-test.sp -o build/stvcameras-test.smx
+
+      - name: Install the Perl modules
+        run: |
+          cpanm --notest --local-lib-contained "$HOME/perl5" \
+            Games::TF2::Demo@0.01 Test2::V0 Capture::Tiny Syntax::Keyword::Defer Readonly
+          echo "PERL5LIB=$HOME/perl5/lib/perl5" >> "$GITHUB_ENV"
+
+      - name: Start the server
+        id: tf2
+        uses: davenonymous/tf2-mini-server@v1
+        with:
+          args: >-
+            +sv_pure 1 +tv_delay 10 +tv_transmitall 1 +mp_waitingforplayers_cancel 1
+            +tf_bot_quota 12 +tf_bot_quota_mode normal
+          plugins: build/stvcameras-test.smx
+          files: |
+            stage/addons/sourcemod/extensions/stvcameras.ext.2.tf2.so => tf/addons/sourcemod/extensions/stvcameras.ext.2.tf2.so
+            stage/addons/sourcemod/gamedata/stvcameras.games.txt => tf/addons/sourcemod/gamedata/stvcameras.games.txt
+            tests/stvcameras-test/stvcameras-test.games.txt => tf/addons/sourcemod/gamedata/stvcameras-test.games.txt
+            tests/stvcameras-test/stvcameras-test.cfg => tf/cfg/sourcemod/stvcameras-test.cfg
+
+      - name: Run the end-to-end test
+        env:
+          STVCAMERAS_E2E_HOST: ${{ steps.tf2.outputs.host }}
+          STVCAMERAS_E2E_PORT: ${{ steps.tf2.outputs.port }}
+          STVCAMERAS_E2E_PASSWORD: ${{ steps.tf2.outputs.rcon-password }}
+          STVCAMERAS_E2E_ADDRESS: ${{ steps.tf2.outputs.address }}
+          STVCAMERAS_E2E_STV_PORT: ${{ steps.tf2.outputs.stv-port }}
+          STVCAMERAS_E2E_TABLES: ${{ steps.tf2.outputs.tables }}
+        run: prove -v t/e2e.t
+
+      - name: Save the server log
+        if: failure()
+        run: tfmini logs > server.log
+
+      - name: Upload the server log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-server-log
+          path: server.log
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [lint, build, e2e]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check that the tag matches the extension version
+        run: |
+          tag="$GITHUB_REF_NAME"
+          version=$(sed -n 's/^#define SMEXT_CONF_VERSION[[:space:]]*"\(.*\)"$/\1/p' extension/src/smsdk_config.h)
+          if [ "$tag" != "v$version" ]; then
+            echo "::error::Tag $tag does not match version $version in extension/src/smsdk_config.h"
+            exit 1
+          fi
+          echo "Version $version matches tag $tag"
+
+      - name: Download the archive
+        uses: actions/download-artifact@v4
+        with:
+          path: archives
+          name: sm-stv-cameras-linux
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" archives/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes \
+            --verify-tag
