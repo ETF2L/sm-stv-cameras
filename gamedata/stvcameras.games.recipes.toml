@@ -1,0 +1,275 @@
+# Copyright 2026 ETF2L Contributors, davenonymous
+#
+# Recipes of mm-gamedata-recipes for the "Offsets" of stvcameras.games.txt:
+# where each offset is read in the disassembly of engine_srv.so, 32-bit and
+# 64-bit. gamedata-check compares them with the gamedata file; the Metamod
+# plugin writes them as an override at server start. Where the engine uses a
+# member in more than one function, the offset has a reading in each, and
+# they must agree.
+
+[["CHLTVServer::ClientFrameManager"]]
+# AddNewFrame passes the frame manager's address to AddClientFrame ...
+library = "engine"
+function = "_ZN11CHLTVServer11AddNewFrameEP12CClientFrame"
+linux = { pattern = '^add \w+, (0x[0-9a-f]+)\npush \w+\ncall _ZN19CClientFrameManager14AddClientFrameEP12CClientFrame$' }
+linux64 = { pattern = '^lea rdi, \[\w+\+(0x[0-9a-f]+)\]\n(?:.*\n){0,2}call _ZN19CClientFrameManager14AddClientFrameEP12CClientFrame$' }
+
+[["CHLTVServer::ClientFrameManager"]]
+# ... and Clear to DeleteClientFrames.
+library = "engine"
+function = "_ZN11CHLTVServer5ClearEv"
+pattern = '^lea \w+, \[\w+\+(0x[0-9a-f]+)\]\n(?:.*\n){0,7}?call _ZN19CClientFrameManager18DeleteClientFramesEi$'
+
+[["CHLTVServer::m_CurrentFrame"]]
+# UpdateTick compares it with the frame GetClientFrame returned ...
+library = "engine"
+function = "_ZN11CHLTVServer10UpdateTickEv"
+pattern = 'call _ZN19CClientFrameManager14GetClientFrameEib\n(?:.*\n){0,6}?cmp \[\w+\+(0x[0-9a-f]+)\], [er]ax$'
+
+[["CHLTVServer::m_CurrentFrame"]]
+# ... and SendClientMessages checks for one after asking a client whether it
+# is active.
+library = "engine"
+function = "_ZN11CHLTVServer18SendClientMessagesEb"
+pattern = '^test al, al\njz .*\nmov \w+, \[\w+\+(0x[0-9a-f]+)\]\ntest \w+, \w+\njnz '
+
+[["CClientFrameManager::m_Frames"]]
+# GetClientFrame walks the list from its head (null for an empty list) ...
+library = "engine"
+function = "_ZN19CClientFrameManager14GetClientFrameEib"
+pattern = '^mov \w+, \[(?!ebp)\w+\+(0x[0-9a-f]+)\]\ntest '
+
+[["CClientFrameManager::m_Frames"]]
+# ... and RemoveOldestFrame moves it to the oldest frame's m_pNext.
+library = "engine"
+function = "_ZN19CClientFrameManager17RemoveOldestFrameEv"
+pattern = '^mov \w+, \[\w+\+0x[0-9a-f]+\]\n(?:.*\n)?mov \[\w+\+(0x[0-9a-f]+)\], \w+$'
+
+[["CClientFrame::m_pNext"]]
+# GetClientFrame steps along m_pNext ...
+library = "engine"
+function = "_ZN19CClientFrameManager14GetClientFrameEib"
+pattern = '^mov \w+, \[\w+\+(0x[0-9a-f]+)\]\nmov \w+, \w+\ntest '
+
+[["CClientFrame::m_pNext"]]
+# ... and RemoveOldestFrame reads it to unlink the oldest frame.
+library = "engine"
+function = "_ZN19CClientFrameManager17RemoveOldestFrameEv"
+pattern = '^mov \w+, \[\w+\+(0x[0-9a-f]+)\]\n(?:.*\n)?mov \[\w+\+0x[0-9a-f]+\], \w+$'
+
+[["CClientFrame::tick_count"]]
+# GetClientFrame compares each frame's tick with the one asked for ...
+library = "engine"
+function = "_ZN19CClientFrameManager14GetClientFrameEib"
+pattern = '^cmp \[\w+\+(0x[0-9a-f]+)\], \w+$'
+
+[["CClientFrame::tick_count"]]
+# ... and Init copies the snapshot's tick count into it.
+library = "engine"
+function = "_ZN12CClientFrame4InitEP14CFrameSnapshot"
+pattern = '^mov \[\w+\+(0x[0-9a-f]+)\], eax$'
+
+[["CClientFrame::m_pSnapshot"]]
+# The only store of SetSnapshot ...
+library = "engine"
+function = "_ZN12CClientFrame11SetSnapshotEP14CFrameSnapshot"
+pattern = '^mov \[\w+\+(0x[0-9a-f]+)\], \w+$'
+
+[["CClientFrame::m_pSnapshot"]]
+# ... and of Init, after releasing the snapshot it held.
+library = "engine"
+function = "_ZN12CClientFrame4InitEP14CFrameSnapshot"
+pattern = 'call _ZN14CFrameSnapshot16ReleaseReferenceEv\n(?:.*\n){0,2}?mov \[\w+\+(0x[0-9a-f]+)\], \w+$'
+
+[["CFrameSnapshot::m_pEntities"]]
+# GetPackedEntity: snapshot->m_pEntities[entity].m_pPackedData, the first of
+# its two loads (the second is returned) ...
+library = "engine"
+function = "_ZN21CFrameSnapshotManager15GetPackedEntityEP14CFrameSnapshoti"
+pattern = '^mov \w+, \[(?!ebp)\w+\+(0x[0-9a-f]+)\]\n(?!ret)'
+
+[["CFrameSnapshot::m_pEntities"]]
+# ... UsePreviouslySentPacket indexes it to store the pack ...
+library = "engine"
+function = "_ZN21CFrameSnapshotManager23UsePreviouslySentPacketEP14CFrameSnapshotii"
+linux = { pattern = '^add \w+, \[\w+\+(0x[0-9a-f]+)\]$' }
+linux64 = { pattern = '^mov \w+, \[\w+\+(0x[0-9a-f]+)\]\nlea (\w+), \[(\w+)\+\3\*2\]$' }
+
+[["CFrameSnapshot::m_pEntities"]]
+# ... and the destructor frees it with delete[], second of the arrays.
+library = "engine"
+function = "_ZN14CFrameSnapshotD2Ev"
+pattern = '^mov \w+, \[\w+\+(0x[0-9a-f]+)\]\n(?:.*\n){0,4}?call _ZdaPv$'
+nth = 2
+
+[["CFrameSnapshotEntry::m_pPackedData"]]
+# CreatePackedEntity stores the new pack in the snapshot's entry ...
+library = "engine"
+function = "_ZN21CFrameSnapshotManager18CreatePackedEntityEP14CFrameSnapshoti"
+pattern = '^mov \[\w+\+\w+\*1\+(0x[0-9a-f]+)\], \w+$'
+
+[["CFrameSnapshotEntry::m_pPackedData"]]
+# ... GetPackedEntity returns it ...
+library = "engine"
+function = "_ZN21CFrameSnapshotManager15GetPackedEntityEP14CFrameSnapshoti"
+pattern = '^mov \w+, \[(?!ebp)\w+\+(0x[0-9a-f]+)\]\nret$'
+
+[["CFrameSnapshotEntry::m_pPackedData"]]
+# ... and UsePreviouslySentPacket stores the earlier pack before adding a
+# reference to it.
+library = "engine"
+function = "_ZN21CFrameSnapshotManager23UsePreviouslySentPacketEP14CFrameSnapshotii"
+pattern = '^mov \[\w+\+(0x[0-9a-f]+)\], \w+\n(?:.*\n)?add dword ptr \[\w+\+0x[0-9a-f]+\], 0x1$'
+
+[["CFrameSnapshotEntry::m_nSerialNumber"]]
+# CreatePackedEntity reads the entry's serial number ...
+library = "engine"
+function = "_ZN21CFrameSnapshotManager18CreatePackedEntityEP14CFrameSnapshoti"
+pattern = '^mov \w+, \[\w+\+\w+\*1\+(0x[0-9a-f]+)\]$'
+
+[["CFrameSnapshotEntry::m_nSerialNumber"]]
+# ... which TakeTickSnapshot copied from the edict's (a short).
+library = "engine"
+function = "_ZN21CFrameSnapshotManager16TakeTickSnapshotEij"
+pattern = '^movsx eax, word ptr \[.*\]\n(?:.*\n)?mov \[\w+\+(0x[0-9a-f]+)\], eax$'
+
+[["CFrameSnapshotEntry::size"]]
+# CreateEmptySnapshot's loop over the new entries steps by the entry size.
+# The 32-bit build first runs a loop unrolled by four (a step of four
+# entries), then this one; the 64-bit build has this one only.
+library = "engine"
+function = "_ZN21CFrameSnapshotManager19CreateEmptySnapshotEiij"
+pattern = '^add \w+, (0x[0-9a-f]+)\nmov\w* (?:\w+ ptr )?\[\w+-0x'
+linux = { nth = 2 }
+linux64 = {}
+
+[["CFrameSnapshotEntry::size"]]
+# TakeTickSnapshot steps through the edicts and the entries side by side.
+library = "engine"
+function = "_ZN21CFrameSnapshotManager16TakeTickSnapshotEij"
+linux = { pattern = '^add \w+, 0x14\nadd \w+, (0x[0-9a-f]+)\n' }
+linux64 = { pattern = '^add \w+, (0x[0-9a-f]+)\ncmp qword ptr \[\w+\+\w+\*4\+0x[0-9a-f]+\], 0x0$' }
+
+[["CFrameSnapshotManager::m_pPackedData"]]
+# CreatePackedEntity checks m_pPackedData[entity] before storing the pack ...
+library = "engine"
+function = "_ZN21CFrameSnapshotManager18CreatePackedEntityEP14CFrameSnapshoti"
+linux = { pattern = '^mov \w+, \[esi\+(0x[0-9a-f]+)\]$' }
+linux64 = { pattern = '^mov \w+, \[\w+\+\w+\*8\+(0x[0-9a-f]+)\]$' }
+
+[["CFrameSnapshotManager::m_pPackedData"]]
+# ... and GetPreviouslySentPacket returns it when the serial number matches.
+library = "engine"
+function = "_ZN21CFrameSnapshotManager23GetPreviouslySentPacketEii"
+pattern = '^mov \w+, \[\w+\+\w+\*[48]\+(0x[0-9a-f]+)\]\ntest '
+
+[["CFrameSnapshotManager::m_pSerialNumber"]]
+# CreatePackedEntity stores the entry's serial number in m_pSerialNumber[entity] ...
+library = "engine"
+function = "_ZN21CFrameSnapshotManager18CreatePackedEntityEP14CFrameSnapshoti"
+linux = { pattern = '^mov \[esi\+(0x[0-9a-f]+)\], \w+$', nth = 2 }
+linux64 = { pattern = '^mov \[\w+\+\w+\*4\+(0x[0-9a-f]+)\], \w+$' }
+
+[["CFrameSnapshotManager::m_pSerialNumber"]]
+# ... and GetPreviouslySentPacket compares it with the one asked for.
+library = "engine"
+function = "_ZN21CFrameSnapshotManager23GetPreviouslySentPacketEii"
+pattern = '^cmp \[\w+\+\w+\*4\+(0x[0-9a-f]+)\], \w+$'
+
+["PackedEntity::m_pServerClass"]
+# SetServerAndClientClass stores both pointers at once, at the start. The
+# engine reads it nowhere else in a way a pattern can tell apart.
+library = "engine"
+function = "_ZN12PackedEntity23SetServerAndClientClassEP11ServerClassP11ClientClass"
+pattern = '^mov\w* \[\w+(?:\+(0x[0-9a-f]+))?\], xmm0$'
+
+[["PackedEntity::m_ReferenceCount"]]
+# CreatePackedEntity starts the new pack with two references ...
+library = "engine"
+function = "_ZN21CFrameSnapshotManager18CreatePackedEntityEP14CFrameSnapshoti"
+pattern = '^mov dword ptr \[\w+\+(0x[0-9a-f]+)\], 0x2$'
+
+[["PackedEntity::m_ReferenceCount"]]
+# ... AddEntityReference adds one (its handle is an int on 32-bit, a long on
+# 64-bit) ...
+library = "engine"
+pattern = '^add dword ptr \[\w+\+(0x[0-9a-f]+)\], 0x1$'
+linux = { function = "_ZN21CFrameSnapshotManager18AddEntityReferenceEi" }
+linux64 = { function = "_ZN21CFrameSnapshotManager18AddEntityReferenceEl" }
+
+[["PackedEntity::m_ReferenceCount"]]
+# ... and so does UsePreviouslySentPacket.
+library = "engine"
+function = "_ZN21CFrameSnapshotManager23UsePreviouslySentPacketEP14CFrameSnapshotii"
+pattern = '^add dword ptr \[\w+\+(0x[0-9a-f]+)\], 0x1$'
+
+["PackedEntity::m_nEntityIndex"]
+# CreatePackedEntity stores the entity index in the new pack, next to the
+# first two references; nothing else reads it.
+library = "engine"
+function = "_ZN21CFrameSnapshotManager18CreatePackedEntityEP14CFrameSnapshoti"
+linux = { pattern = '^mov \[\w+\+(0x[0-9a-f]+)\], \w+\n(?:.*\n)?mov dword ptr \[\w+\+0x[0-9a-f]+\], 0x2$' }
+linux64 = { pattern = '^mov dword ptr \[\w+\+0x[0-9a-f]+\], 0x2\n(?:.*\n)?mov \[\w+\+(0x[0-9a-f]+)\], \w+$' }
+
+[["PackedEntity::m_Recipients.Count"]]
+# GetNumRecipients returns it ...
+library = "engine"
+function = "_ZNK12PackedEntity16GetNumRecipientsEv"
+pattern = '^mov \w+, \[(?!ebp)\w+\+(0x[0-9a-f]+)\]\nret$'
+
+[["PackedEntity::m_Recipients.Count"]]
+# ... and SetRecipients passes &m_Recipients on: the count is the
+# CUtlVector's m_Size, behind its CUtlMemory (pointer, allocation count,
+# grow size).
+library = "engine"
+function = "_ZN12PackedEntity13SetRecipientsERK10CUtlMemoryI20CSendProxyRecipientsiE"
+pattern = '^add (?!esp)\w+, (0x[0-9a-f]+)$'
+linux = { add = 12 }
+linux64 = { add = 16 }
+
+[["PackedEntity::m_pData"]]
+# AllocAndCopyPadded stores the new buffer ...
+library = "engine"
+function = "_ZN12PackedEntity18AllocAndCopyPaddedEPKvm"
+pattern = '^mov \[\w+\+(0x[0-9a-f]+)\], [er]ax$'
+
+[["PackedEntity::m_pData"]]
+# ... the destructor frees it through the allocator and clears it ...
+library = "engine"
+function = "_ZN12PackedEntityD2Ev"
+pattern = 'call \[\w+\+0x[0-9a-f]+\]\n(?:.*\n)?mov (?:dword|qword) ptr \[\w+\+(0x[0-9a-f]+)\], 0x0$'
+
+[["PackedEntity::m_pData"]]
+# ... and SV_PackEntity passes the previous pack's to SendTable_CalcDelta
+# (pFromState: pushed on 32-bit, rsi on 64-bit).
+library = "engine"
+function = "_ZL13SV_PackEntityiP7edict_tP11ServerClassP14CFrameSnapshot"
+linux = { pattern = '^push \[\w+\+(0x[0-9a-f]+)\]\n(?:.*\n)?call _Z19SendTable_CalcDeltaPK9SendTablePKviS3_iPiii$' }
+linux64 = { pattern = '^mov rsi, \[\w+\+(0x[0-9a-f]+)\]\n(?:.*\n){0,10}?call _Z19SendTable_CalcDeltaPK9SendTablePKviS3_iPiii$' }
+
+[["PackedEntity::m_nBits"]]
+# AllocAndCopyPadded stores the size in bits ...
+library = "engine"
+function = "_ZN12PackedEntity18AllocAndCopyPaddedEPKvm"
+pattern = '^mov \[\w+\+(0x[0-9a-f]+)\], (?![er]ax$)\w+$'
+
+[["PackedEntity::m_nBits"]]
+# ... and SV_PackEntity reads the previous pack's for SendTable_CalcDelta,
+# without its top bit.
+library = "engine"
+function = "_ZL13SV_PackEntityiP7edict_tP11ServerClassP14CFrameSnapshot"
+linux = { pattern = '^mov \w+, \[\w+\+(0x[0-9a-f]+)\]\n(?:.*\n){0,2}?and \w+, 0x7fffffff$' }
+linux64 = { pattern = '^mov e\w\w, \[\w+\+(0x[0-9a-f]+)\]\n(?:.*\n){0,4}?and e\w\w, 0x7fffffff$' }
+
+[["PackedEntity::m_pChangeFrameList"]]
+# GetPropsChangedAfterTick asks the change frame list, when there is one ...
+library = "engine"
+function = "_ZN12PackedEntity24GetPropsChangedAfterTickEiPii"
+pattern = '^mov \w+, \[(?!ebp)\w+\+(0x[0-9a-f]+)\]\ntest '
+
+[["PackedEntity::m_pChangeFrameList"]]
+# ... and the destructor releases it (its first virtual function) and clears
+# it.
+library = "engine"
+function = "_ZN12PackedEntityD2Ev"
+pattern = 'call \[\w+\]\n(?:.*\n)?mov (?:dword|qword) ptr \[\w+\+(0x[0-9a-f]+)\], 0x0$'
