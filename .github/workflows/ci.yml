@@ -192,7 +192,7 @@ jobs:
       - name: Install the Perl modules
         run: |
           cpanm --notest --local-lib-contained "$HOME/perl5" \
-            Games::TF2::Demo@0.01 Test2::V0 Capture::Tiny Syntax::Keyword::Defer Readonly
+            Games::TF2::Demo~0.02 Test2::V0 Capture::Tiny Syntax::Keyword::Defer Readonly
           echo "PERL5LIB=$HOME/perl5/lib/perl5" >> "$GITHUB_ENV"
 
       - name: Start the server

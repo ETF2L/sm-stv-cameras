@@ -13,6 +13,7 @@ use lib "$RealBin/lib";
 
 use Capture::Tiny qw(capture);
 use Games::TF2::Demo::Vector;
+use Games::TF2::Server::Rcon;
 use List::Util qw(max min);
 use Math::Trig qw(pi rad2deg);
 use POSIX      qw(fmod);
@@ -21,7 +22,6 @@ use Syntax::Keyword::Defer;
 use Test2::V0;
 use Time::HiRes qw(sleep time);
 
-use StvCameras::Test::Rcon;
 use StvCameras::Test::Spectator;
 
 # The test plugin's circle: its middle (cp_badlands' middle point), radius,
@@ -50,7 +50,7 @@ Readonly my $RESTART_POLL_SECONDS => 0.5;
 Readonly my $CATCH_UP_SHARE => 0.01;
 
 my $port = $ENV{STVCAMERAS_E2E_PORT} // 28015;
-my $rcon = StvCameras::Test::Rcon->new(
+my $rcon = Games::TF2::Server::Rcon->new(
 	host     => $ENV{STVCAMERAS_E2E_HOST} // '127.0.0.1',
 	port     => $port,
 	password => $ENV{STVCAMERAS_E2E_PASSWORD} // 'tf2dev',
@@ -60,13 +60,13 @@ my $address = ($ENV{STVCAMERAS_E2E_ADDRESS} // ownAddress()) . ':' . ($ENV{STVCA
 ok($rcon->run('sm exts list') =~ /SourceTV Cameras/, 'the extension is loaded') or bail_out('the extension is not loaded');
 
 my $tables = $ENV{STVCAMERAS_E2E_TABLES} // recordTables();
-my $delay  = cvar('tv_delay');
-my %saved  = map { $_ => cvar($_) } qw(tv_maxrate tv_snapshotrate tv_transmitall);
+my $delay  = $rcon->cvar('tv_delay');
+my %saved  = map { $_ => $rcon->cvar($_) } qw(tv_maxrate tv_snapshotrate tv_transmitall);
 
 {
 	defer {
 		$rcon->run('stvcameras_test_stop');
-		$rcon->run(qq{$_ "$saved{$_}"}) foreach sort keys %saved;
+		$rcon->set_cvars(%saved);
 	}
 
 	# The signon of a spectator takes seconds at the default rate.
@@ -251,12 +251,6 @@ sub yawDifference ($yaw, $other) {
 	my $difference = fmod($yaw - $other + 180.0, 360.0);
 	$difference += 360.0 if $difference < 0;
 	return abs($difference - 180.0);
-}
-
-sub cvar ($name) {
-	my ($value) = $rcon->run($name) =~ /"\Q$name\E" = "([^"]*)"/;
-	die "cvar $name not found\n" unless defined $value;
-	return $value;
 }
 
 # A demo of this server build, for the spectator's send tables; the local
