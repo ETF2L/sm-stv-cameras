@@ -1,4 +1,4 @@
-// Copyright 2026 ETF2L Contributors, Dave
+// Copyright 2026 ETF2L Contributors, davenonymous
 //
 // SourceMod extension configuration of stvcameras.
 #ifndef _INCLUDE_SOURCEMOD_EXTENSION_CONFIG_H_
@@ -6,7 +6,7 @@
 
 #define SMEXT_CONF_NAME			"SourceTV Cameras"
 #define SMEXT_CONF_DESCRIPTION	"Rewrites entities in the frames SourceTV holds back for its delay"
-#define SMEXT_CONF_VERSION		"1.0.0"
+#define SMEXT_CONF_VERSION		"1.1.0"
 #define SMEXT_CONF_AUTHOR		"ETF2L Contributors, Dave"
 #define SMEXT_CONF_URL			"https://github.com/etf2l/sm-stv-cameras"
 #define SMEXT_CONF_LOGTAG		"STVCAMERAS"
