@@ -1,9 +1,10 @@
-// Copyright 2026 ETF2L Contributors, Dave
+// Copyright 2026 ETF2L Contributors, davenonymous
 //
-// Gamedata of the stvcameras test plugin, Linux only: SetAbsOrigin, which
-// moves the test entity live (stvcameras_test_live 1) without the teleport
-// that turns off the clients' interpolation of it, as stv-director's rigs
-// move theirs.
+// Gamedata of the stvcameras test plugin, Linux and Windows: SetAbsOrigin,
+// which moves the test entity live (stvcameras_test_live 1) without the
+// teleport that turns off the clients' interpolation of it, as
+// stv-director's rigs move theirs. The Windows signatures are computed by
+// the recipes in stvcameras-test.games.recipes.toml.
 "Games"
 {
 	"tf"
@@ -15,6 +16,8 @@
 				"library"	"server"
 				"linux"		"@_ZN11CBaseEntity12SetAbsOriginERK6Vector"
 				"linux64"	"@_ZN11CBaseEntity12SetAbsOriginERK6Vector"
+				"windows"	"\x55\x8B\xEC\x83\xEC\x44\x56\x57\x8B\x7D\x08\x8B\xF1\xE8"
+				"windows64"	"\x48\x89\x5C\x24\x18\x57\x48\x83\xEC\x70\x48\x8B\xFA"
 			}
 		}
 	}

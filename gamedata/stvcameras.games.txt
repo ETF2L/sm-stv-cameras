@@ -1,9 +1,15 @@
-// Copyright 2026 ETF2L Contributors, Dave
+// Copyright 2026 ETF2L Contributors, davenonymous
 //
-// Gamedata of the stvcameras extension, Linux 32-bit and 64-bit. The
-// functions and the two globals are local symbols of engine_srv.so, which
-// SourceMod finds through the symbol table (PackedEntityHandle_t is an int on
-// 32-bit and a long on 64-bit, so two names differ):
+// Gamedata of the stvcameras extension, Linux and Windows, 32-bit and
+// 64-bit. On Linux the functions and the two globals are local symbols of
+// engine_srv.so, which SourceMod finds through the symbol table
+// (PackedEntityHandle_t is an int on 32-bit and a long on 64-bit, so two
+// names differ). engine.dll names nothing, so there each function has a byte
+// signature, and the two globals are "Addresses": the operand of an
+// instruction that loads the global in a function with a signature
+// (tv_status, CHLTVClientState::ReadDeltaEnt). On 32-bit the address reads
+// the operand, the global's address; on 64-bit it ends at the operand, which
+// is relative to the end of the instruction, and the extension adds it.
 //   CHLTVServer *hltv
 //   CFrameSnapshotManager *framesnapshotmanager
 //   bool SendTable_Encode(const SendTable *, const void *pStruct, bf_write *, int objectID,
@@ -19,7 +25,8 @@
 //   CHLTVEntityData *FindHLTVDataInSnapshot(CFrameSnapshot *, int entity)
 //
 // The offsets are byte offsets of members, read from the disassembly of the
-// functions named next to them.
+// functions named next to them. The Windows signatures, offsets and
+// addresses are computed by the recipes in stvcameras.games.recipes.toml.
 "Games"
 {
 	"tf"
@@ -38,59 +45,121 @@
 				"linux"		"@framesnapshotmanager"
 				"linux64"	"@framesnapshotmanager"
 			}
+			"tv_status"
+			{
+				"library"	"engine"
+				"windows"	"\x55\x8B\xEC\x81\xEC\x1C\x01\x00\x00\x8D\x85\xE4\xFE\xFF\xFF\x68\x04\x01\x00\x00"
+				"windows64"	"\x48\x81\xEC\x88\x01\x00\x00\x41\xB8\x04\x01\x00\x00"
+			}
+			"CHLTVClientState::ReadDeltaEnt"
+			{
+				"library"	"engine"
+				"windows"	"\x55\x8B\xEC\xB8\x3C\x80\x00\x00"
+				"windows64"	"\x48\x89\x5C\x24\x18\x55\x56\x57\x41\x56\x41\x57\xB8\x80\x80\x00\x00"
+			}
 			"SendTable_Encode"
 			{
 				"library"	"engine"
 				"linux"		"@_Z16SendTable_EncodePK9SendTablePKvP8bf_writeiP10CUtlMemoryI20CSendProxyRecipientsiEb"
 				"linux64"	"@_Z16SendTable_EncodePK9SendTablePKvP8bf_writeiP10CUtlMemoryI20CSendProxyRecipientsiEb"
+				"windows"	"\x55\x8B\xEC\x8B\x4D\x08\x81\xEC\x78\x04\x00\x00"
+				"windows64"	"\x4C\x89\x44\x24\x18\x55\x56\x57\x48\x8D\xAC\x24\x10\xF8\xFF\xFF"
 			}
 			"SendTable_CalcDelta"
 			{
 				"library"	"engine"
 				"linux"		"@_Z19SendTable_CalcDeltaPK9SendTablePKviS3_iPiii"
 				"linux64"	"@_Z19SendTable_CalcDeltaPK9SendTablePKviS3_iPiii"
+				"windows"	"\x55\x8B\xEC\x83\xEC\x4C\x80\x3D\x2A\x2A\x2A\x2A\x00"
+				"windows64"	"\x48\x8B\xC4\x55\x41\x56\x48\x8D\x68\xC1"
 			}
 			"CFrameSnapshotManager::CreatePackedEntity"
 			{
 				"library"	"engine"
 				"linux"		"@_ZN21CFrameSnapshotManager18CreatePackedEntityEP14CFrameSnapshoti"
 				"linux64"	"@_ZN21CFrameSnapshotManager18CreatePackedEntityEP14CFrameSnapshoti"
+				"windows"	"\x55\x8B\xEC\x53\x8B\xD9\x56\x57\x8D\xB3\x70\x40\x00\x00"
+				"windows64"	"\x48\x89\x5C\x24\x08\x48\x89\x6C\x24\x10\x48\x89\x74\x24\x18\x48\x89\x7C\x24\x20\x41\x56\x48\x83\xEC\x20\x49\x63\xE8"
 			}
 			"CFrameSnapshotManager::AddEntityReference"
 			{
 				"library"	"engine"
 				"linux"		"@_ZN21CFrameSnapshotManager18AddEntityReferenceEi"
 				"linux64"	"@_ZN21CFrameSnapshotManager18AddEntityReferenceEl"
+				"windows"	"\x55\x8B\xEC\x8B\x45\x08\xFF\x40\x0C"
+				"windows64"	"\xFF\x42\x14\xC3"
 			}
 			"CFrameSnapshotManager::RemoveEntityReference"
 			{
 				"library"	"engine"
 				"linux"		"@_ZN21CFrameSnapshotManager21RemoveEntityReferenceEi"
 				"linux64"	"@_ZN21CFrameSnapshotManager21RemoveEntityReferenceEl"
+				"windows"	"\x55\x8B\xEC\x83\xEC\x20\x56\x8B\x75\x08\x57"
+				"windows64"	"\x48\x89\x5C\x24\x08\x57\x48\x83\xEC\x70\xFF\x4A\x14"
 			}
 			"PackedEntity::SetServerAndClientClass"
 			{
 				"library"	"engine"
 				"linux"		"@_ZN12PackedEntity23SetServerAndClientClassEP11ServerClassP11ClientClass"
 				"linux64"	"@_ZN12PackedEntity23SetServerAndClientClassEP11ServerClassP11ClientClass"
+				"windows"	"\x55\x8B\xEC\x8B\x45\x0C\x8B\xD1\x8B\x4D\x08"
+				"windows64"	"\x48\x89\x11\x4C\x89\x41\x08\x48\x85\xD2"
 			}
 			"PackedEntity::AllocAndCopyPadded"
 			{
 				"library"	"engine"
 				"linux"		"@_ZN12PackedEntity18AllocAndCopyPaddedEPKvm"
 				"linux64"	"@_ZN12PackedEntity18AllocAndCopyPaddedEPKvm"
+				"windows"	"\x55\x8B\xEC\x53\x56\x8B\xF1\x57\x8B\x46\x24"
+				"windows64"	"\x48\x89\x5C\x24\x08\x48\x89\x6C\x24\x10\x48\x89\x74\x24\x18\x57\x48\x83\xEC\x20\x48\x8B\xD9\x49\x63\xF0"
 			}
 			"FindHLTVDataInSnapshot"
 			{
 				"library"	"engine"
 				"linux"		"@_Z22FindHLTVDataInSnapshotP14CFrameSnapshoti"
 				"linux64"	"@_Z22FindHLTVDataInSnapshotP14CFrameSnapshoti"
+				"windows"	"\x55\x8B\xEC\x8B\x4D\x08\x53\x56\x57\x8B\x59\x0C"
+				"windows64"	"\x48\x89\x5C\x24\x08\x48\x89\x7C\x24\x10\x48\x8B\x59\x18"
 			}
 			"PackedEntity::SetRecipients"
 			{
 				"library"	"engine"
 				"linux"		"@_ZN12PackedEntity13SetRecipientsERK10CUtlMemoryI20CSendProxyRecipientsiE"
 				"linux64"	"@_ZN12PackedEntity13SetRecipientsERK10CUtlMemoryI20CSendProxyRecipientsiE"
+				"windows"	"\x55\x8B\xEC\x51\x8B\x45\x08\x53\x56\x57\x8B\x58\x04"
+				"windows64"	"\x48\x89\x5C\x24\x08\x48\x89\x6C\x24\x10\x48\x89\x74\x24\x18\x57\x48\x83\xEC\x20\x8B\x7A\x08"
+			}
+		}
+		"Addresses"
+		{
+			// tv_status: the null test of hltv.
+			"hltv"
+			{
+				"windows"
+				{
+					"signature"	"tv_status"
+					"read"		"33"
+				}
+				"windows64"
+				{
+					"signature"	"tv_status"
+					"offset"	"33"
+				}
+			}
+			// CHLTVClientState::ReadDeltaEnt: the this pointer of
+			// CreatePackedEntity.
+			"framesnapshotmanager"
+			{
+				"windows"
+				{
+					"signature"	"CHLTVClientState::ReadDeltaEnt"
+					"read"		"82"
+				}
+				"windows64"
+				{
+					"signature"	"CHLTVClientState::ReadDeltaEnt"
+					"offset"	"102"
+				}
 			}
 		}
 		"Offsets"
@@ -100,67 +169,91 @@
 			{
 				"linux"		"420"
 				"linux64"	"480"
+				"windows"	"432"
+				"windows64"	"480"
 			}
 			// CHLTVServer::UpdateTick: m_CurrentFrame at this + 0x5354.
 			"CHLTVServer::m_CurrentFrame"
 			{
 				"linux"		"21332"
 				"linux64"	"37912"
+				"windows"	"21360"
+				"windows64"	"37912"
 			}
 			// CClientFrameManager::GetClientFrame: the list head.
 			"CClientFrameManager::m_Frames"
 			{
 				"linux"		"4"
 				"linux64"	"8"
+				"windows"	"4"
+				"windows64"	"8"
 			}
 			// CClientFrameManager::GetClientFrame.
 			"CClientFrame::tick_count"
 			{
 				"linux"		"8"
 				"linux64"	"12"
+				"windows"	"8"
+				"windows64"	"12"
 			}
 			"CClientFrame::m_pNext"
 			{
 				"linux"		"276"
 				"linux64"	"288"
+				"windows"	"276"
+				"windows64"	"288"
 			}
 			// CClientFrame::SetSnapshot.
 			"CClientFrame::m_pSnapshot"
 			{
 				"linux"		"280"
 				"linux64"	"296"
+				"windows"	"280"
+				"windows64"	"296"
 			}
 			// CFrameSnapshotManager::CreatePackedEntity: entries of 12 bytes.
 			"CFrameSnapshot::m_pEntities"
 			{
 				"linux"		"4"
 				"linux64"	"8"
+				"windows"	"4"
+				"windows64"	"8"
 			}
 			"CFrameSnapshotEntry::size"
 			{
 				"linux"		"12"
 				"linux64"	"24"
+				"windows"	"12"
+				"windows64"	"24"
 			}
 			"CFrameSnapshotEntry::m_nSerialNumber"
 			{
 				"linux"		"4"
 				"linux64"	"8"
+				"windows"	"4"
+				"windows64"	"8"
 			}
 			"CFrameSnapshotEntry::m_pPackedData"
 			{
 				"linux"		"8"
 				"linux64"	"16"
+				"windows"	"8"
+				"windows64"	"16"
 			}
 			// CFrameSnapshotManager::CreatePackedEntity.
 			"CFrameSnapshotManager::m_pPackedData"
 			{
 				"linux"		"112"
 				"linux64"	"168"
+				"windows"	"112"
+				"windows64"	"168"
 			}
 			"CFrameSnapshotManager::m_pSerialNumber"
 			{
 				"linux"		"8304"
 				"linux64"	"16552"
+				"windows"	"8304"
+				"windows64"	"16552"
 			}
 			// PackedEntity::SetServerAndClientClass, CreatePackedEntity,
 			// SetRecipients (the count of the CUtlVector), AllocAndCopyPadded,
@@ -169,36 +262,50 @@
 			{
 				"linux"		"0"
 				"linux64"	"0"
+				"windows"	"0"
+				"windows64"	"0"
 			}
 			"PackedEntity::m_ReferenceCount"
 			{
 				"linux"		"12"
 				"linux64"	"20"
+				"windows"	"12"
+				"windows64"	"20"
 			}
 			"PackedEntity::m_nEntityIndex"
 			{
 				"linux"		"8"
 				"linux64"	"16"
+				"windows"	"8"
+				"windows64"	"16"
 			}
 			"PackedEntity::m_Recipients.Count"
 			{
 				"linux"		"28"
 				"linux64"	"40"
+				"windows"	"28"
+				"windows64"	"40"
 			}
 			"PackedEntity::m_pData"
 			{
 				"linux"		"36"
 				"linux64"	"56"
+				"windows"	"36"
+				"windows64"	"56"
 			}
 			"PackedEntity::m_nBits"
 			{
 				"linux"		"40"
 				"linux64"	"64"
+				"windows"	"40"
+				"windows64"	"64"
 			}
 			"PackedEntity::m_pChangeFrameList"
 			{
 				"linux"		"44"
 				"linux64"	"72"
+				"windows"	"44"
+				"windows64"	"72"
 			}
 		}
 	}

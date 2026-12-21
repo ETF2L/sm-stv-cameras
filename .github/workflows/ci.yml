@@ -1,18 +1,23 @@
-# Copyright 2026 ETF2L Contributors, Dave
+# Copyright 2026 ETF2L Contributors, davenonymous
 #
-# Builds the stvcameras extension for Linux (x86 and x86_64) on every push,
-# pull request and manual run: against the SourceMod, Metamod:Source and
-# hl2sdk-tf2 commits pinned below, with clang, the steps of
-# server/Dockerfile's extension stage, followed by the check of the
-# binaries' exports and glibc version. It packs an archive laid out like a
-# game folder. For a pushed v* tag it also publishes the archive as a GitHub
-# release, after checking that the tag matches SMEXT_CONF_VERSION in
-# extension/src/smsdk_config.h. A separate job checks the SourcePawn files in
-# scripting/ and tests/ with pawncritic and pawntidy --check (sourcepawn-tools'
-# SourcePawn Lint action). The e2e job runs the end-to-end test (t/e2e.t)
-# against the packed extension on a tf2-mini-server (32-bit, without
-# SourceTV Manager, so its culling check is skipped), with the test plugin
-# compiled by the spcomp of a pinned SourceMod build; a release needs it.
+# Builds the stvcameras extension for Linux and Windows (x86 and x86_64) on
+# every push, pull request and manual run: against the SourceMod,
+# Metamod:Source and hl2sdk-tf2 commits pinned below, with clang on Linux
+# (the steps of server/Dockerfile's extension stage) and MSVC on Windows,
+# followed by the check of the binaries' exports and of what they need (glibc
+# version on Linux, no C++ runtime library on Windows). It packs an archive
+# per system laid out like a game folder, sm-stv-cameras-<label>-linux.tar.gz
+# and -windows.zip; the Windows archive holds the files of the Linux archive
+# with the Windows libraries in place of the Linux ones. For a pushed v* tag
+# it also publishes both archives as a GitHub release, after checking that
+# the tag matches SMEXT_CONF_VERSION in extension/src/smsdk_config.h. A
+# separate job checks the SourcePawn files in scripting/ and tests/ with
+# pawncritic and pawntidy --check (sourcepawn-tools' SourcePawn Lint action).
+# The e2e job runs the end-to-end test (t/e2e.t) against the packed extension
+# on a tf2-mini-server (32-bit, without SourceTV Manager, so its culling check
+# is skipped), with the test plugin compiled by the spcomp of a pinned
+# SourceMod build. Windows has no end-to-end test. A release needs all of
+# them.
 
 name: CI
 
@@ -150,6 +155,130 @@ jobs:
           path: sm-stv-cameras-*-linux.tar.gz
           if-no-files-found: error
 
+  build-windows:
+    name: Build (windows)
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          path: stvcameras
+
+      - name: Checkout SourceMod
+        uses: actions/checkout@v4
+        with:
+          repository: alliedmodders/sourcemod
+          ref: ${{ env.SOURCEMOD_COMMIT }}
+          path: sourcemod
+          submodules: recursive
+
+      - name: Checkout Metamod:Source
+        uses: actions/checkout@v4
+        with:
+          repository: alliedmodders/metamod-source
+          ref: ${{ env.METAMOD_COMMIT }}
+          path: metamod
+
+      - name: Checkout hl2sdk-tf2
+        uses: actions/checkout@v4
+        with:
+          repository: alliedmodders/hl2sdk
+          ref: ${{ env.HL2SDK_COMMIT }}
+          path: hl2sdk-tf2
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install AMBuild and pefile
+        run: pip install git+https://github.com/alliedmodders/ambuild pefile==2024.8.26
+
+      # AMBuild finds Visual Studio itself.
+      - name: Build
+        run: |
+          mkdir -p build
+          cd build
+          python ../stvcameras/extension/configure.py --enable-optimize --targets=x86,x86_64 \
+            --hl2sdk-root=.. --sm-path=../sourcemod --mms-path=../metamod
+          ambuild
+
+      # The libraries carry the C++ runtime (/MT): they may import nothing but
+      # Windows' own libraries and the engine's tier0. Besides SourceMod's
+      # entry points they export tier1's cvar, which the SDK's tier1.h marks
+      # for export.
+      - name: Check the binaries' exports and imports
+        shell: python
+        run: |
+          import glob, pefile, sys
+          failed = False
+          for path in sorted(glob.glob('build/stvcameras.ext.2.tf2/windows-*/stvcameras.ext.2.tf2.dll')):
+              image = pefile.PE(path)
+              exported = sorted(symbol.name.decode() for symbol in image.DIRECTORY_ENTRY_EXPORT.symbols)
+              imported = sorted(entry.dll.decode() for entry in image.DIRECTORY_ENTRY_IMPORT)
+              print(f'{path} exports {exported}, imports {imported}')
+              if exported != ['CreateInterface_MMS', 'GetSMExtAPI', 'cvar']:
+                  print(f'::error::{path} exports {exported}')
+                  failed = True
+              runtime = [name for name in imported
+                         if name.lower().startswith(('vcruntime', 'msvcp', 'api-ms-win-crt', 'ucrtbase'))]
+              if runtime:
+                  print(f'::error::{path} needs the C++ runtime libraries {runtime}')
+                  failed = True
+          sys.exit(1 if failed else 0)
+
+      - name: Upload the libraries
+        uses: actions/upload-artifact@v4
+        with:
+          name: stvcameras-windows-libraries
+          path: build/stvcameras.ext.2.tf2/windows-*/stvcameras.ext.2.tf2.dll
+          if-no-files-found: error
+
+  pack-windows:
+    name: Pack (windows)
+    needs: [build, build-windows]
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Download the Linux archive
+        uses: actions/download-artifact@v4
+        with:
+          name: sm-stv-cameras-linux
+
+      - name: Download the Windows libraries
+        uses: actions/download-artifact@v4
+        with:
+          name: stvcameras-windows-libraries
+          path: libraries
+
+      - name: Pack
+        run: |
+          label="${GITHUB_REF_NAME}"
+          [[ "$GITHUB_REF" == refs/tags/* ]] || label="${GITHUB_SHA::7}"
+          mkdir stage
+          tar -xzf sm-stv-cameras-*-linux.tar.gz -C stage
+          extensions=stage/addons/sourcemod/extensions
+          rm "$extensions/stvcameras.ext.2.tf2.so" "$extensions/x64/stvcameras.ext.2.tf2.so"
+          cp libraries/windows-x86/stvcameras.ext.2.tf2.dll "$extensions/"
+          cp libraries/windows-x86_64/stvcameras.ext.2.tf2.dll "$extensions/x64/"
+          (cd stage && python3 -m zipfile -c "../sm-stv-cameras-$label-windows.zip" addons)
+          echo "Contents:"
+          find stage -type f | sort
+
+      - name: Upload the archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: sm-stv-cameras-windows
+          path: sm-stv-cameras-*-windows.zip
+          if-no-files-found: error
+
   e2e:
     name: End-to-end test
     needs: build
@@ -233,7 +362,7 @@ jobs:
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [lint, build, e2e]
+    needs: [lint, build, pack-windows, e2e]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -252,16 +381,21 @@ jobs:
           fi
           echo "Version $version matches tag $tag"
 
-      - name: Download the archive
+      # The two archives; the Windows libraries' artifact starts with
+      # "stvcameras-" and stays out.
+      - name: Download the archives
         uses: actions/download-artifact@v4
         with:
           path: archives
-          name: sm-stv-cameras-linux
+          pattern: sm-stv-cameras-*
+          merge-multiple: true
 
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          ls archives
+          [ "$(ls archives | wc -l)" = 2 ] || { echo "::error::expected two archives"; exit 1; }
           gh release create "$GITHUB_REF_NAME" archives/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "$GITHUB_REF_NAME" \

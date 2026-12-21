@@ -5,6 +5,19 @@ spectators get them. A plugin that knows the next `tv_delay` seconds (a director
 so move an entity along a path planned after the frame was captured: a normal TF2 client connected to SourceTV sees it
 there, interpolated like any other entity, without anything on the client.
 
+## Platforms and installation
+
+Team Fortress 2 servers on Linux and Windows, 32-bit and 64-bit, with SourceMod 1.12. Each release has an archive
+per system, laid out like the game folder: unpack it into `tf/`.
+
+| Archive | For |
+|---|---|
+| `sm-stv-cameras-v<version>-linux.tar.gz` | Linux servers |
+| `sm-stv-cameras-v<version>-windows.zip` | Windows servers |
+
+Both hold the extension for 32-bit servers in `addons/sourcemod/extensions/` and for 64-bit servers in
+`addons/sourcemod/extensions/x64/`, the gamedata `stvcameras.games.txt`, the include `stvcameras.inc` and the licenses.
+
 ## Interface
 
 ```

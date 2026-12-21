@@ -1,0 +1,11 @@
+# Copyright 2026 ETF2L Contributors, davenonymous
+#
+# Recipes of mm-gamedata-recipes for the Windows "Signatures" of
+# stvcameras-test.games.txt: the counterpart of the Linux symbol in
+# server.dll. gamedata-check compares them with the gamedata file.
+
+["CBaseEntity::SetAbsOrigin"]
+games = ["tf"]
+library = "server"
+windows = {}
+windows64 = {}

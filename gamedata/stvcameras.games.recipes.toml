@@ -1,11 +1,13 @@
 # Copyright 2026 ETF2L Contributors, davenonymous
 #
-# Recipes of mm-gamedata-recipes for the "Offsets" of stvcameras.games.txt:
-# where each offset is read in the disassembly of engine_srv.so, 32-bit and
-# 64-bit. gamedata-check compares them with the gamedata file; the Metamod
-# plugin writes them as an override at server start. Where the engine uses a
-# member in more than one function, the offset has a reading in each, and
-# they must agree.
+# Recipes of mm-gamedata-recipes for the "Offsets" and the Windows
+# "Signatures" and "Addresses" of stvcameras.games.txt: where each offset is
+# read in the disassembly of engine_srv.so, 32-bit and 64-bit, and, in the
+# last part of the file, where the Windows values are found in engine.dll.
+# gamedata-check compares them with the gamedata file; the Metamod plugin
+# writes the Linux ones as an override at server start. Where the engine
+# uses a member in more than one function, the offset has a reading in each,
+# and they must agree.
 
 [["CHLTVServer::ClientFrameManager"]]
 # AddNewFrame passes the frame manager's address to AddClientFrame ...
@@ -176,7 +178,7 @@ library = "engine"
 function = "_ZN21CFrameSnapshotManager23GetPreviouslySentPacketEii"
 pattern = '^cmp \[\w+\+\w+\*4\+(0x[0-9a-f]+)\], \w+$'
 
-["PackedEntity::m_pServerClass"]
+[["PackedEntity::m_pServerClass"]]
 # SetServerAndClientClass stores both pointers at once, at the start. The
 # engine reads it nowhere else in a way a pattern can tell apart.
 library = "engine"
@@ -203,7 +205,7 @@ library = "engine"
 function = "_ZN21CFrameSnapshotManager23UsePreviouslySentPacketEP14CFrameSnapshotii"
 pattern = '^add dword ptr \[\w+\+(0x[0-9a-f]+)\], 0x1$'
 
-["PackedEntity::m_nEntityIndex"]
+[["PackedEntity::m_nEntityIndex"]]
 # CreatePackedEntity stores the entity index in the new pack, next to the
 # first two references; nothing else reads it.
 library = "engine"
@@ -273,3 +275,206 @@ pattern = '^mov \w+, \[(?!ebp)\w+\+(0x[0-9a-f]+)\]\ntest '
 library = "engine"
 function = "_ZN12PackedEntityD2Ev"
 pattern = 'call \[\w+\]\n(?:.*\n)?mov (?:dword|qword) ptr \[\w+\+(0x[0-9a-f]+)\], 0x0$'
+
+# Windows. Every recipe below computes a "windows" or "windows64" value with the
+# Linux binary of the same build as the guide: a signature (a table without a
+# pattern), an index or an offset, or the place of a patch. A function is
+# named by its Linux symbol, by a text only it uses or by a call in another
+# function ("via"); patterns match the Windows listing.
+
+["CFrameSnapshotManager::CreatePackedEntity"]
+games = ["tf"]
+library = "engine"
+windows = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = '(call) (?!\[)[^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call \[[^\n]*\n(?:(?!call )[^\n]*\n)*call _ZN11CBaseServer22UncompressPackedEntityEP12PackedEntityRi' }
+windows64 = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = '(call) (?!\[)[^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call \[[^\n]*\n(?:(?!call )[^\n]*\n)*call _ZN11CBaseServer22UncompressPackedEntityEP12PackedEntityRi' }
+
+["CFrameSnapshotManager::AddEntityReference"]
+games = ["tf"]
+library = "engine"
+windows = { via = "_ZN11CBaseClient18ProcessBaselineAckEP15CLC_BaselineAck", via_pattern = 'invalid frame snapshot \(%i\)\\n"\]?\ncall \[[^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*(call) ' }
+windows64 = { via = "_ZN11CBaseClient18ProcessBaselineAckEP15CLC_BaselineAck", via_pattern = 'invalid frame snapshot \(%i\)\\n"\]?\ncall \[[^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*(call) ' }
+
+["CFrameSnapshotManager::RemoveEntityReference"]
+games = ["tf"]
+library = "engine"
+windows = { via = "_ZN11CBaseClient18ProcessBaselineAckEP15CLC_BaselineAck", via_pattern = 'invalid frame snapshot \(%i\)\\n"\]?\ncall \[[^\n]*\n(?:(?!call )[^\n]*\n)*(call) ' }
+windows64 = { via = "_ZN11CBaseClient18ProcessBaselineAckEP15CLC_BaselineAck", via_pattern = 'invalid frame snapshot \(%i\)\\n"\]?\ncall \[[^\n]*\n(?:(?!call )[^\n]*\n)*(call) ' }
+
+["PackedEntity::SetServerAndClientClass"]
+games = ["tf"]
+library = "engine"
+windows = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = '(call) (?!\[)[^\n]*\n(?:(?!call )[^\n]*\n)*call \[[^\n]*\n(?:(?!call )[^\n]*\n)*call _ZN11CBaseServer22UncompressPackedEntityEP12PackedEntityRi' }
+windows64 = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = '(call) (?!\[)[^\n]*\n(?:(?!call )[^\n]*\n)*call \[[^\n]*\n(?:(?!call )[^\n]*\n)*call _ZN11CBaseServer22UncompressPackedEntityEP12PackedEntityRi' }
+
+["PackedEntity::AllocAndCopyPadded"]
+games = ["tf"]
+library = "engine"
+windows = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = 'call _ZN11CBaseServer20CompressPackedEntityEP11ServerClassPKcRi[^\n]*\n(?:(?!call )[^\n]*\n)*(call) ' }
+windows64 = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = 'call _ZN11CBaseServer20CompressPackedEntityEP11ServerClassPKcRi[^\n]*\n(?:(?!call )[^\n]*\n)*(call) ' }
+
+["PackedEntity::SetRecipients"]
+games = ["tf"]
+library = "engine"
+windows = { via = "_ZL13SV_PackEntityiP7edict_tP11ServerClassP14CFrameSnapshot", via_pattern = 'returned null"\]?\ncall \[Error\]\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*(call) ' }
+windows64 = { via = "_ZL13SV_PackEntityiP7edict_tP11ServerClassP14CFrameSnapshot", via_pattern = 'returned null"\]?\ncall \[Error\]\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*(call) ' }
+
+["FindHLTVDataInSnapshot"]
+games = ["tf"]
+library = "engine"
+windows = { via = { via = "_ZN11CHLTVServer10UpdateTickEv", via_pattern = 'cmp dword ptr \[\w+\+0x[0-9a-f]+\], 0x0\njnz [^\n]*\n(?:(?!call |j)[^\n]*\n){1,3}?(call) (?!\[)' }, via_pattern = 'call \[\w+\+0x[0-9a-f]+\]\ntest \w+, \w+\njz [^\n]*\ntest eax, eax\njle [^\n]*\n(?:(?!call )[^\n]*\n){0,3}?(call) ' }
+windows64 = { via = { via = "_ZN11CHLTVServer10UpdateTickEv", via_pattern = 'cmp dword ptr \[\w+\+0x[0-9a-f]+\], 0x0\njnz [^\n]*\n(?:(?!call |j)[^\n]*\n){1,3}?(call) (?!\[)' }, via_pattern = 'call \[\w+\+0x[0-9a-f]+\]\ntest \w+, \w+\njz [^\n]*\ntest eax, eax\njle [^\n]*\n(?:(?!call )[^\n]*\n){0,3}?(call) ' }
+
+[["CHLTVServer::ClientFrameManager"]]
+games = ["tf"]
+library = "engine"
+windows = { function = "_ZN11CHLTVServer10UpdateTickEv", pattern = 'lea [er]cx, \[\w+\+(0x[0-9a-f]+)\]\n(?:.*\n){0,2}?call _ZN19CClientFrameManager14GetClientFrameEib' }
+windows64 = { function = "_ZN11CHLTVServer10UpdateTickEv", pattern = 'lea [er]cx, \[\w+\+(0x[0-9a-f]+)\]\n(?:.*\n){0,2}?call _ZN19CClientFrameManager14GetClientFrameEib' }
+
+[["CHLTVServer::m_CurrentFrame"]]
+games = ["tf"]
+library = "engine"
+windows = { function = "_ZN11CHLTVServer10UpdateTickEv", pattern = 'call _ZN19CClientFrameManager14GetClientFrameEib[^\n]*\n(?:.*\n){0,3}?cmp \[\w+\+(0x[0-9a-f]+)\], [er]ax\n' }
+windows64 = { function = "_ZN11CHLTVServer10UpdateTickEv", pattern = 'call _ZN19CClientFrameManager14GetClientFrameEib[^\n]*\n(?:.*\n){0,3}?cmp \[\w+\+(0x[0-9a-f]+)\], [er]ax\n' }
+
+[["CClientFrameManager::m_Frames"]]
+games = ["tf"]
+library = "engine"
+windows = { function = "_ZN19CClientFrameManager14GetClientFrameEib", pattern = '^mov [er]ax, \[[er]cx\+(0x[0-9a-f]+)\]\nmov [er]cx, [er]ax\ntest ' }
+windows64 = { function = "_ZN19CClientFrameManager14GetClientFrameEib", pattern = '^mov [er]ax, \[[er]cx\+(0x[0-9a-f]+)\]\nmov [er]cx, [er]ax\ntest ' }
+
+[["CClientFrame::tick_count"]]
+games = ["tf"]
+library = "engine"
+windows = { function = "_ZN19CClientFrameManager14GetClientFrameEib", pattern = '^cmp \[[er]ax\+(0x[0-9a-f]+)\], e\w+\njnl ' }
+windows64 = { function = "_ZN19CClientFrameManager14GetClientFrameEib", pattern = '^cmp \[[er]ax\+(0x[0-9a-f]+)\], e\w+\njnl ' }
+
+[["CClientFrame::m_pNext"]]
+games = ["tf"]
+library = "engine"
+windows = { function = "_ZN19CClientFrameManager14GetClientFrameEib", pattern = '^mov [er]ax, \[[er]ax\+(0x[0-9a-f]+)\]\ntest [er]ax, [er]ax\njnz ' }
+windows64 = { function = "_ZN19CClientFrameManager14GetClientFrameEib", pattern = '^mov [er]ax, \[[er]ax\+(0x[0-9a-f]+)\]\ntest [er]ax, [er]ax\njnz ' }
+
+[["CClientFrame::m_pSnapshot"]]
+games = ["tf"]
+library = "engine"
+windows = { via = "_ZN11CHLTVServer11AddNewFrameEP12CClientFrame", via_pattern = '(call) [^\n]*\n(?:(?!call )[^\n]*\n)*call \[\?ExitScope@CVProfile', pattern = '^cmp \[\w+\+(0x[0-9a-f]+)\], \w+\njz ' }
+windows64 = { via = "_ZN11CHLTVServer11AddNewFrameEP12CClientFrame", via_pattern = '(call) [^\n]*\n(?:(?!call )[^\n]*\n)*call \[\?ExitScope@CVProfile', pattern = '^cmp \[\w+\+(0x[0-9a-f]+)\], \w+\njz ' }
+
+[["CFrameSnapshot::m_pEntities"]]
+games = ["tf"]
+library = "engine"
+windows = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = '(call) (?!\[)[^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call \[[^\n]*\n(?:(?!call )[^\n]*\n)*call _ZN11CBaseServer22UncompressPackedEntityEP12PackedEntityRi', pattern = '^mov \w+, \[(?!ebp|rsp)\w+\+(0x[0-9a-f]+)\]\n(?:.*\n){0,3}?mov \[\w+\+\w+\*1\+0x[0-9a-f]+\], \w+$' }
+windows64 = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = '(call) (?!\[)[^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call \[[^\n]*\n(?:(?!call )[^\n]*\n)*call _ZN11CBaseServer22UncompressPackedEntityEP12PackedEntityRi', pattern = '^mov \w+, \[(?!ebp|rsp)\w+\+(0x[0-9a-f]+)\]\n(?:.*\n){0,3}?mov \[\w+\+\w+\*1\+0x[0-9a-f]+\], \w+$' }
+
+[["CFrameSnapshotEntry::size"]]
+games = ["tf"]
+library = "engine"
+windows = { via = "_ZN11CBaseClient11SpawnPlayerEv", via_pattern = '[ ,]0x800\n(?:(?!call )[^\n]*\n)*(call) ', pattern = '^mov \w+, (0x[0-9a-f]+)\n(?:.*\n){0,6}?mul \w+$' }
+windows64 = { via = "_ZN11CBaseClient11SpawnPlayerEv", via_pattern = '[ ,]0x800\n(?:(?!call )[^\n]*\n)*(call) ', pattern = '^mov \w+, (0x[0-9a-f]+)\n(?:.*\n){0,6}?mul \w+$' }
+
+[["CFrameSnapshotEntry::m_nSerialNumber"]]
+games = ["tf"]
+library = "engine"
+windows = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = '(call) (?!\[)[^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call \[[^\n]*\n(?:(?!call )[^\n]*\n)*call _ZN11CBaseServer22UncompressPackedEntityEP12PackedEntityRi', pattern = '^mov \w+, \[\w+\+\w+\*1\+(0x[0-9a-f]+)\]$' }
+windows64 = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = '(call) (?!\[)[^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call \[[^\n]*\n(?:(?!call )[^\n]*\n)*call _ZN11CBaseServer22UncompressPackedEntityEP12PackedEntityRi', pattern = '^mov \w+, \[\w+\+\w+\*1\+(0x[0-9a-f]+)\]$' }
+
+[["CFrameSnapshotEntry::m_pPackedData"]]
+games = ["tf"]
+library = "engine"
+windows = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = '(call) (?!\[)[^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call \[[^\n]*\n(?:(?!call )[^\n]*\n)*call _ZN11CBaseServer22UncompressPackedEntityEP12PackedEntityRi', pattern = '^mov \[\w+\+\w+\*1\+(0x[0-9a-f]+)\], \w+$' }
+windows64 = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = '(call) (?!\[)[^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call \[[^\n]*\n(?:(?!call )[^\n]*\n)*call _ZN11CBaseServer22UncompressPackedEntityEP12PackedEntityRi', pattern = '^mov \[\w+\+\w+\*1\+(0x[0-9a-f]+)\], \w+$' }
+
+[["CFrameSnapshotManager::m_pPackedData"]]
+games = ["tf"]
+library = "engine"
+windows = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = '(call) (?!\[)[^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call \[[^\n]*\n(?:(?!call )[^\n]*\n)*call _ZN11CBaseServer22UncompressPackedEntityEP12PackedEntityRi', pattern = '^mov \w+, \[\w+\+\w+\*[48]\+(0x[0-9a-f]+)\]\ntest ' }
+windows64 = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = '(call) (?!\[)[^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call \[[^\n]*\n(?:(?!call )[^\n]*\n)*call _ZN11CBaseServer22UncompressPackedEntityEP12PackedEntityRi', pattern = '^mov \w+, \[\w+\+\w+\*[48]\+(0x[0-9a-f]+)\]\ntest ' }
+
+[["CFrameSnapshotManager::m_pSerialNumber"]]
+games = ["tf"]
+library = "engine"
+windows = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = '(call) (?!\[)[^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call \[[^\n]*\n(?:(?!call )[^\n]*\n)*call _ZN11CBaseServer22UncompressPackedEntityEP12PackedEntityRi', pattern = '^mov \w+, \[\w+\+\w+\*1\+0x[0-9a-f]+\]\n(?:.*\n){0,3}?mov \[\w+\+\w+\*4\+(0x[0-9a-f]+)\], \w+$' }
+windows64 = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = '(call) (?!\[)[^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call \[[^\n]*\n(?:(?!call )[^\n]*\n)*call _ZN11CBaseServer22UncompressPackedEntityEP12PackedEntityRi', pattern = '^mov \w+, \[\w+\+\w+\*1\+0x[0-9a-f]+\]\n(?:.*\n){0,3}?mov \[\w+\+\w+\*4\+(0x[0-9a-f]+)\], \w+$' }
+
+[["PackedEntity::m_pServerClass"]]
+games = ["tf"]
+library = "engine"
+windows = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = '(call) (?!\[)[^\n]*\n(?:(?!call )[^\n]*\n)*call \[[^\n]*\n(?:(?!call )[^\n]*\n)*call _ZN11CBaseServer22UncompressPackedEntityEP12PackedEntityRi', pattern = '^mov \[\w+(?:\+(0x[0-9a-f]+))?\], \w+\nmov \[\w+\+0x[0-9a-f]+\], \w+\ntest ' }
+windows64 = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = '(call) (?!\[)[^\n]*\n(?:(?!call )[^\n]*\n)*call \[[^\n]*\n(?:(?!call )[^\n]*\n)*call _ZN11CBaseServer22UncompressPackedEntityEP12PackedEntityRi', pattern = '^mov \[\w+(?:\+(0x[0-9a-f]+))?\], \w+\nmov \[\w+\+0x[0-9a-f]+\], \w+\ntest ' }
+
+[["PackedEntity::m_ReferenceCount"]]
+games = ["tf"]
+library = "engine"
+windows = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = '(call) (?!\[)[^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call \[[^\n]*\n(?:(?!call )[^\n]*\n)*call _ZN11CBaseServer22UncompressPackedEntityEP12PackedEntityRi', pattern = '^mov dword ptr \[\w+\+(0x[0-9a-f]+)\], 0x2$' }
+windows64 = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = '(call) (?!\[)[^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call \[[^\n]*\n(?:(?!call )[^\n]*\n)*call _ZN11CBaseServer22UncompressPackedEntityEP12PackedEntityRi', pattern = '^mov dword ptr \[\w+\+(0x[0-9a-f]+)\], 0x2$' }
+
+[["PackedEntity::m_nEntityIndex"]]
+games = ["tf"]
+library = "engine"
+windows = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = '(call) (?!\[)[^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call \[[^\n]*\n(?:(?!call )[^\n]*\n)*call _ZN11CBaseServer22UncompressPackedEntityEP12PackedEntityRi', pattern = '^mov dword ptr \[\w+\+0x[0-9a-f]+\], 0x2\nmov \[\w+\+(0x[0-9a-f]+)\], \w+$' }
+windows64 = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = '(call) (?!\[)[^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*call \[[^\n]*\n(?:(?!call )[^\n]*\n)*call _ZN11CBaseServer22UncompressPackedEntityEP12PackedEntityRi', pattern = '^mov \[\w+\+(0x[0-9a-f]+)\], e\w+\n(?:.*\n){0,3}?mov dword ptr \[\w+\+0x[0-9a-f]+\], 0x2$' }
+
+[["PackedEntity::m_Recipients.Count"]]
+games = ["tf"]
+library = "engine"
+windows = { via = "_ZL13SV_PackEntityiP7edict_tP11ServerClassP14CFrameSnapshot", via_pattern = '"nChanges"\]?\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*(call) ', pattern = '^mov(?:sxd)? \w+, (?:dword ptr )?\[\w+\+(0x[0-9a-f]+)\]\ncmp \[\w+\+0x[0-9a-f]+\], e\w+\n' }
+windows64 = { via = "_ZL13SV_PackEntityiP7edict_tP11ServerClassP14CFrameSnapshot", via_pattern = '"nChanges"\]?\n(?:(?!call )[^\n]*\n)*call [^\n]*\n(?:(?!call )[^\n]*\n)*(call) ', pattern = '^mov(?:sxd)? \w+, (?:dword ptr )?\[\w+\+(0x[0-9a-f]+)\]\ncmp \[\w+\+0x[0-9a-f]+\], e\w+\n' }
+
+[["PackedEntity::m_pData"]]
+games = ["tf"]
+library = "engine"
+windows = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = 'call _ZN11CBaseServer20CompressPackedEntityEP11ServerClassPKcRi[^\n]*\n(?:(?!call )[^\n]*\n)*(call) ', pattern = '^mov \[\w+\+(0x[0-9a-f]+)\], [er]ax\ntest [er]ax, [er]ax$' }
+windows64 = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = 'call _ZN11CBaseServer20CompressPackedEntityEP11ServerClassPKcRi[^\n]*\n(?:(?!call )[^\n]*\n)*(call) ', pattern = '^mov \[\w+\+(0x[0-9a-f]+)\], [er]ax\ntest [er]ax, [er]ax$' }
+
+[["PackedEntity::m_nBits"]]
+games = ["tf"]
+library = "engine"
+windows = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = 'call _ZN11CBaseServer20CompressPackedEntityEP11ServerClassPKcRi[^\n]*\n(?:(?!call )[^\n]*\n)*(call) ', pattern = '^lea eax, \[\w+\*8\]\nmov \[\w+\+(0x[0-9a-f]+)\], eax$' }
+windows64 = { via = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", via_pattern = 'call _ZN11CBaseServer20CompressPackedEntityEP11ServerClassPKcRi[^\n]*\n(?:(?!call )[^\n]*\n)*(call) ', pattern = '^lea eax, \[\w+\*8\]\nmov \[\w+\+(0x[0-9a-f]+)\], eax$' }
+
+[["PackedEntity::m_pChangeFrameList"]]
+games = ["tf"]
+library = "engine"
+windows = { function = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", pattern = '^mov [er]cx, \[\w+\+(0x[0-9a-f]+)\]\nmov \w+, \[[er]cx\]\ncall \[\w+\+0x[0-9a-f]+\]\n(?:.*\n){0,3}?mov \[\w+\+0x[0-9a-f]+\], \w+\n' }
+windows64 = { function = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", pattern = '^mov [er]cx, \[\w+\+(0x[0-9a-f]+)\]\nmov \w+, \[[er]cx\]\ncall \[\w+\+0x[0-9a-f]+\]\n(?:.*\n){0,3}?mov \[\w+\+0x[0-9a-f]+\], \w+\n' }
+
+["SendTable_Encode"]
+games = ["tf"]
+library = "engine"
+windows = {}
+windows64 = {}
+
+["SendTable_CalcDelta"]
+games = ["tf"]
+library = "engine"
+windows = {}
+windows64 = {}
+
+["tv_status"]
+games = ["tf"]
+library = "engine"
+function = "_ZL9tv_statusRK8CCommand"
+windows = {}
+windows64 = {}
+
+["CHLTVClientState::ReadDeltaEnt"]
+games = ["tf"]
+library = "engine"
+function = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo"
+windows = {}
+windows64 = {}
+
+[["hltv"]]
+# tv_status tests hltv for null after V_FileBase: the operand of that load.
+games = ["tf"]
+library = "engine"
+windows = { function = "_ZL9tv_statusRK8CCommand", value = "operand", pattern = 'call _Z10V_FileBasePKcPci\nmov ecx, \[(0x[0-9a-f]+)\]\n' }
+windows64 = { function = "_ZL9tv_statusRK8CCommand", value = "operand", pattern = 'call _Z10V_FileBasePKcPci\nmov rcx, \[(0x[0-9a-f]+)\]\n' }
+
+[["framesnapshotmanager"]]
+# ReadDeltaEnt loads framesnapshotmanager as the this pointer of
+# CreatePackedEntity: its first load of a global, right before that call.
+games = ["tf"]
+library = "engine"
+windows = { function = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", value = "operand", pattern = '^mov ecx, \[(0x[0-9a-f]+)\]\ncall ' }
+windows64 = { function = "_ZN16CHLTVClientState12ReadDeltaEntER15CEntityReadInfo", value = "operand", pattern = '^mov rcx, \[(0x[0-9a-f]+)\]\ncall ' }

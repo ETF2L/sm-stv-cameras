@@ -1,4 +1,4 @@
-// Copyright 2026 ETF2L Contributors, Dave
+// Copyright 2026 ETF2L Contributors, davenonymous
 
 #include "held_frames.h"
 
@@ -89,6 +89,27 @@ bool ReadMemSig(SourceMod::IGameConfig *gameConfig, const char *name, void *&add
 	return gameConfig->GetMemSig(name, &address) && address;
 }
 
+// The address of an engine global. On Linux it is a symbol, a signature. On
+// Windows it is an address that ends at the operand of an instruction loading
+// the global: on 32-bit SourceMod reads the operand, the global's address; on
+// 64-bit the operand is the global's distance from the end of the
+// instruction, which it ends.
+bool ReadGlobal(SourceMod::IGameConfig *gameConfig, const char *name, void *&address)
+{
+#if defined(_WIN32)
+	if (!gameConfig->GetAddress(name, &address) || !address)
+		return false;
+#if defined(_WIN64)
+	std::int32_t distance;
+	std::memcpy(&distance, address, sizeof(distance));
+	address = static_cast<char *>(address) + sizeof(distance) + distance;
+#endif
+	return true;
+#else
+	return ReadMemSig(gameConfig, name, address);
+#endif
+}
+
 } // namespace
 
 const char *DescribeRewriteResult(RewriteResult result)
@@ -155,9 +176,16 @@ std::string HeldFrames::Install(SourceMod::IGameConfig *gameConfig, CGlobalVars 
 		const char *name;
 		void **address;
 	};
-	const NamedAddress addresses[] = {
+	const NamedAddress globalAddresses[] = {
 		{"hltv", reinterpret_cast<void **>(&engine_.hltv)},
 		{"framesnapshotmanager", reinterpret_cast<void **>(&engine_.frameSnapshotManager)},
+	};
+	for (const NamedAddress &entry : globalAddresses) {
+		if (!ReadGlobal(gameConfig, entry.name, *entry.address))
+			return entry.name;
+	}
+
+	const NamedAddress addresses[] = {
 		{"SendTable_Encode", reinterpret_cast<void **>(&engine_.sendTableEncode)},
 		{"SendTable_CalcDelta", reinterpret_cast<void **>(&engine_.sendTableCalcDelta)},
 		{"CFrameSnapshotManager::CreatePackedEntity", reinterpret_cast<void **>(&engine_.createPackedEntity)},

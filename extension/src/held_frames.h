@@ -1,4 +1,4 @@
-// Copyright 2026 ETF2L Contributors, Dave
+// Copyright 2026 ETF2L Contributors, davenonymous
 //
 // The frames SourceTV holds back for tv_delay, and the rewrite of one entity
 // in one of them.
@@ -16,7 +16,7 @@
 // marked. The frame's PVS data of the entity, which SourceTV culls entities
 // by without tv_transmitall, moves with it.
 //
-// Linux only, 32-bit and 64-bit; the layouts come from the gamedata.
+// Linux and Windows, 32-bit and 64-bit; the layouts come from the gamedata.
 
 #ifndef STVCAMERAS_HELD_FRAMES_H
 #define STVCAMERAS_HELD_FRAMES_H
@@ -81,20 +81,28 @@ struct HLTVEntityData {
 	unsigned int nodeCluster; // a cluster, or a head node with the top bit set
 };
 
-// The engine functions and globals, from the gamedata. Member functions take
-// their object first (the Linux thiscall).
+// The calling convention of the engine's member functions, called here with
+// their object as the first argument: on 32-bit Windows the object goes in
+// ecx (thiscall), elsewhere it is the first argument anyway.
+#if defined(_WIN32) && !defined(_WIN64)
+#define STVCAMERAS_THISCALL __thiscall
+#else
+#define STVCAMERAS_THISCALL
+#endif
+
+// The engine functions and globals, from the gamedata.
 struct EngineFunctions {
 	void **hltv;                 // CHLTVServer *hltv
 	void **frameSnapshotManager; // CFrameSnapshotManager *framesnapshotmanager
 	bool (*sendTableEncode)(const SendTable *, const void *, bf_write *, int,
 	                        CUtlMemory<CSendProxyRecipients, int> *, bool);
 	int (*sendTableCalcDelta)(const SendTable *, const void *, int, const void *, int, int *, int, int);
-	void *(*createPackedEntity)(void *manager, void *snapshot, int entity);
-	void (*addEntityReference)(void *manager, intptr_t pack);
-	void (*removeEntityReference)(void *manager, intptr_t pack);
-	void (*setServerAndClientClass)(void *pack, ServerClass *, void *clientClass);
-	bool (*allocAndCopyPadded)(void *pack, const void *data, unsigned long bytes);
-	void (*setRecipients)(void *pack, const CUtlMemory<CSendProxyRecipients, int> &);
+	void *(STVCAMERAS_THISCALL *createPackedEntity)(void *manager, void *snapshot, int entity);
+	void(STVCAMERAS_THISCALL *addEntityReference)(void *manager, intptr_t pack);
+	void(STVCAMERAS_THISCALL *removeEntityReference)(void *manager, intptr_t pack);
+	void(STVCAMERAS_THISCALL *setServerAndClientClass)(void *pack, ServerClass *, void *clientClass);
+	bool(STVCAMERAS_THISCALL *allocAndCopyPadded)(void *pack, const void *data, unsigned long bytes);
+	void(STVCAMERAS_THISCALL *setRecipients)(void *pack, const CUtlMemory<CSendProxyRecipients, int> &);
 	HLTVEntityData *(*findHLTVData)(void *snapshot, int entity);
 };
 
