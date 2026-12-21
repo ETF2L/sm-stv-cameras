@@ -47,7 +47,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Run pawncritic and pawntidy
         uses: davenonymous/sourcepawn-tools@v0
@@ -71,12 +71,12 @@ jobs:
           sudo apt-get install -yq --no-install-recommends clang gcc-multilib g++-multilib
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: stvcameras
 
       - name: Checkout SourceMod
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: alliedmodders/sourcemod
           ref: ${{ env.SOURCEMOD_COMMIT }}
@@ -84,7 +84,7 @@ jobs:
           submodules: recursive
 
       - name: Checkout Metamod:Source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: alliedmodders/metamod-source
           ref: ${{ env.METAMOD_COMMIT }}
@@ -92,14 +92,14 @@ jobs:
 
       # configure.py's --hl2sdk-root names the folder holding hl2sdk-tf2.
       - name: Checkout hl2sdk-tf2
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: alliedmodders/hl2sdk
           ref: ${{ env.HL2SDK_COMMIT }}
           path: hl2sdk-tf2
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -149,7 +149,7 @@ jobs:
           find stage -type f | sort
 
       - name: Upload the archive
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sm-stv-cameras-linux
           path: sm-stv-cameras-*-linux.tar.gz
@@ -164,12 +164,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: stvcameras
 
       - name: Checkout SourceMod
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: alliedmodders/sourcemod
           ref: ${{ env.SOURCEMOD_COMMIT }}
@@ -177,21 +177,21 @@ jobs:
           submodules: recursive
 
       - name: Checkout Metamod:Source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: alliedmodders/metamod-source
           ref: ${{ env.METAMOD_COMMIT }}
           path: metamod
 
       - name: Checkout hl2sdk-tf2
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: alliedmodders/hl2sdk
           ref: ${{ env.HL2SDK_COMMIT }}
           path: hl2sdk-tf2
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -232,7 +232,7 @@ jobs:
           sys.exit(1 if failed else 0)
 
       - name: Upload the libraries
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: stvcameras-windows-libraries
           path: build/stvcameras.ext.2.tf2/windows-*/stvcameras.ext.2.tf2.dll
@@ -248,12 +248,12 @@ jobs:
 
     steps:
       - name: Download the Linux archive
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: sm-stv-cameras-linux
 
       - name: Download the Windows libraries
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: stvcameras-windows-libraries
           path: libraries
@@ -273,7 +273,7 @@ jobs:
           find stage -type f | sort
 
       - name: Upload the archive
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sm-stv-cameras-windows
           path: sm-stv-cameras-*-windows.zip
@@ -295,10 +295,10 @@ jobs:
           sudo apt-get install -yq --no-install-recommends cpanminus
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Download the archive
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: sm-stv-cameras-linux
 
@@ -354,7 +354,7 @@ jobs:
 
       - name: Upload the server log
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-server-log
           path: server.log
@@ -369,7 +369,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Check that the tag matches the extension version
         run: |
@@ -384,7 +384,7 @@ jobs:
       # The two archives; the Windows libraries' artifact starts with
       # "stvcameras-" and stays out.
       - name: Download the archives
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: archives
           pattern: sm-stv-cameras-*
